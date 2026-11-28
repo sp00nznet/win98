@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- README in the house order (Getting Started with the installer, Status,
+  Screenshots, Documentation, License); ROADMAP.md and CONTRIBUTING.md added.
+
 ## [0.1.0] - 2026-11-20
 
 - Session 40 (final polish): the display stand-in now fills ExtTextOut's opaque rect for an empty string (comctl32's PatB), so rebars, grippers, the taskbar band and menu underlines paint grey instead of showing the desktop's teal; BitBlt converts colour<->mono for DIB-section image lists, so the folder window's disabled Back/Forward draw embossed (no magenta, no grey block). Favorites shows Links. Remaining gaps listed in docs/survey.md.

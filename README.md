@@ -1,44 +1,43 @@
-# win98-recomp
+# Windows 98 Second Edition — Static Recompilation
 
-Windows 98 SE's own userland, statically recompiled with
-[pcrecomp](https://github.com/sp00nznet/pcrecomp) and run on
-a modern Windows host, with no emulator. Sister of win2000-recomp.
+Static recompilation of **Windows 98 Second Edition**'s own userland
+(Microsoft, 1999), from the files on its CD to native C: the 16-bit KRNL386,
+USER and GDI and the 32-bit kernel32, user32, gdi32, shell32 and Explorer,
+with the accessories on top, linked into one Windows 11 program. Only the
+bottom layer, the ring-0 kernel and the hardware, is replaced: there is no
+emulator and no VM, and no original instruction ever runs.
 
-**This repository contains no Windows code or data.** Everything from your
-copy (extracted CAB files, catalogs, lifted C) goes into the gitignored
-`work/` and `src/gen/`.
+Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp) toolchain, on
+its `main` branch, and following its house style.
+[win95](https://github.com/sp00nznet/win95),
+[winnt4](https://github.com/sp00nznet/winnt4),
+[win2000](https://github.com/sp00nznet/win2000) and
+[winxp](https://github.com/sp00nznet/winxp) do the same for their versions of
+Windows.
 
 ![Windows 98 SE running as a recompiled program](docs/img/hero.gif)
-
-| | |
-|---|---|
-| ![Start menu](docs/img/startmenu.png) | ![Start → Run → Calculator](docs/img/run_calc.png) |
-| Explorer's Start menu | Start → Run → Calculator |
-| ![My Computer → C:](docs/img/mycomputer_c.png) | ![Moving a window](docs/img/window_moved.png) |
-| My Computer → C: (the sandbox root) | Windows move, minimize and close |
-
-Screenshots show the guest's own screen, drawn by Win98's USER/GDI through
-pcrecomp's display driver stand-in.
-
-How it works: [docs/architecture.md](docs/architecture.md).
-
-## Status
-
-**Done.** Win98 SE boots its own Explorer desktop here, with no emulator and no original code executed: the Start menu, Run, Notepad, Calculator, Solitaire and Minesweeper work, and My Computer opens and lists C: (work/root). Ten gates (`tools/check_{m1,w16,calc,sol,winmine,notepad,explorer,run,startprog,mycomp}.sh`) pass. Safety model: guest memory is never executable, the registry is boxed (whole keys never read the host), files stay in work/root, no host shell, muted, no devices. Known gaps (disabled toolbar images, grippers, Favorites, IE icon, calc keys 1/2, Win16 TDB+54) and how to run it are at the top of docs/survey.md.
-
-| Stage | What | State |
-|---|---|---|
-| 1 | Survey of the kernel boundary (`tools/survey.py`) | VxDCall gate, flat-thunk tables, 16-bit int 21h/2Fh/31h mapped |
-| 2 | PE accessories on native32 against host DLLs | calc and notepad run (winmine/sol/freecell are Win16 on 98) |
-| 3 | console program on Win98's own kernel32 + vwin32 shim | milestone 1: `xcopy32 /?` prints its own help (exactly its string resources) and `xcopy32 C:\TEST\SRC C:\TEST\DST /S /I` copies a tree in the sandbox, byte-identical |
-| 4 | GUI on lifted user32/gdi32 + USER.EXE/GDI.EXE via recomp16 | Win98 boots its own KRNL386/USER/GDI; calc (12+3= shows 15., `tools/check_calc.sh`) Solitaire (deal, clock: `tools/check_sol.sh`), Minesweeper (`tools/check_winmine.sh`) and Notepad (Win32, typing: `tools/check_notepad.sh`) run as the shell (W16_SHELL=) |
-| 5 | Win98's Explorer as the shell | desktop, taskbar, Start menu, Run, Programs > Notepad/Solitaire (check_explorer, check_run, check_startprog); My Computer paints and opens C: (check_mycomp) |
 
 ## Getting Started
 
 You need **your own copy of Windows 98 Second Edition**: its CD image, an
 `.iso`. Nothing from Windows is in this repository or downloaded for you;
-everything is extracted and built on your machine from your CD.
+everything is extracted, lifted and built on your machine from your CD, into
+the gitignored `work/` and `src/gen/`.
+
+### The installer
+
+1. Download `Windows98SE-Recomp-Installer-windows-x64.exe` from the
+   **[latest release](https://github.com/sp00nznet/win98/releases)**.
+2. Open it and point it at the folder holding your CD image
+   (**Choose folder…**).
+3. Press **Build**, and when it's done, **Play**.
+
+The first build takes about an hour and 3 GB; leave 4 GB free. Python, 7-Zip
+and the Visual Studio Build Tools (about 3 GB) are installed if they are
+missing; Windows asks for permission once. The installer isn't signed yet, so
+SmartScreen asks first (**More info**, then **Run anyway**).
+
+### The setup scripts
 
 1. Download this repository (the green **Code** button, then **Download ZIP**)
    and unzip it, or `git clone` it, somewhere with 4 GB free.
@@ -56,7 +55,7 @@ run takes about an hour (52 minutes measured, about 3 GB: extracting the CABs,
 then the lift and the compile); a rerun skips every finished step (`-Force`
 redoes them). Everything it does goes to `setup.log`.
 
-## Building by hand
+### Building by hand
 
 Visual Studio 2022 (x86 tools), CMake, Ninja, Python 3 with `capstone` and
 `pefile` (and `pillow` for hiddenrun and the gates), 7-Zip, pcrecomp at `../pcrecomp`
@@ -110,6 +109,57 @@ py -3 tools\hiddenrun.py --secs 52 --shot 50 --out out\calc -- build\w16test.exe
 The guest's C:\ is `work/root`. Its console is the host's stdout, and its
 hard errors (kernel32's USER32!MessageBoxA) are logged, never shown.
 
+## Status
+
+**v0.1.0, alpha. Every planned stage is done:** Windows 98 SE boots its own
+Explorer desktop, with no emulator and no original code executed. The Start
+menu, Run, Notepad, Calculator, Solitaire and Minesweeper work; My Computer
+opens and lists C: (`work/root`); windows close, move, minimize and restore.
+Eleven gates (`tools/check_*.sh`) check these and pass, except check_mycomp on
+a fresh `work\root` (below).
+
+| Stage | What | State |
+|---|---|---|
+| 1 | Survey of the kernel boundary (`tools/survey.py`) | VxDCall gate, flat-thunk tables, 16-bit int 21h/2Fh/31h mapped |
+| 2 | PE accessories on native32 against host DLLs | calc and notepad run (winmine/sol/freecell are Win16 on 98) |
+| 3 | console program on Win98's own kernel32 + vwin32 shim | milestone 1: `xcopy32 /?` prints its own help (exactly its string resources) and `xcopy32 C:\TEST\SRC C:\TEST\DST /S /I` copies a tree in the sandbox, byte-identical |
+| 4 | GUI on lifted user32/gdi32 + USER.EXE/GDI.EXE via recomp16 | Win98 boots its own KRNL386/USER/GDI; calc (12+3= shows 15., `tools/check_calc.sh`) Solitaire (deal, clock: `tools/check_sol.sh`), Minesweeper (`tools/check_winmine.sh`) and Notepad (Win32, typing: `tools/check_notepad.sh`) run as the shell (W16_SHELL=) |
+| 5 | Win98's Explorer as the shell | desktop, taskbar, Start menu, Run, Programs > Notepad/Solitaire (check_explorer, check_run, check_startprog); My Computer paints and opens C: (check_mycomp) |
+
+Safety model: guest memory is never executable, the registry is boxed (whole
+keys never read the host), files stay in `work/root`, no host shell, muted, no
+devices.
+
+Known gaps, cosmetic or by design: the "(Empty)" item under Favorites > Links
+draws no text; Internet Explorer's desktop icon is the generic one; folder
+icons in a folder view alternate gray and yellow, which fails check_mycomp on
+a fresh `work\root`; there is no sound, network, printing or real hardware.
+The full list, and how to run it, are at the top of
+[docs/survey.md](docs/survey.md); [ROADMAP.md](ROADMAP.md) says what comes
+next.
+
+## Screenshots
+
+Each shot is the guest's own screen, drawn by Win98's USER/GDI through
+pcrecomp's display driver stand-in.
+
+| | |
+|---|---|
+| ![Desktop](docs/img/desktop.png) | ![Start menu](docs/img/startmenu.png) |
+| Explorer's desktop, taskbar and clock | Explorer's Start menu |
+| ![Start → Run → Calculator](docs/img/run_calc.png) | ![My Computer → C:](docs/img/mycomputer_c.png) |
+| Start → Run → Calculator | My Computer → C: (the sandbox root) |
+| ![Moving a window](docs/img/window_moved.png) | |
+| Windows move, minimize and close | |
+
+## Documentation
+
+- [docs/architecture.md](docs/architecture.md): how it works: two worlds in one process, the 32/16-bit thunks, what replaces the kernel, booting, drawing and input, threads and the Win16 lock
+- [docs/survey.md](docs/survey.md): the status, the known gaps and how to run it, then the survey of the kernel boundary and every session's wall and its fix
+- [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md)
+
 ## License
 
-MIT (LICENSE). Windows 98 is Microsoft's; bring your own copy.
+MIT for this repository's own code ([LICENSE](LICENSE)). Windows 98 Second
+Edition is © Microsoft; none of its files, and nothing generated from them, is
+in this repository.
